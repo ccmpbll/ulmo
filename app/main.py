@@ -8,9 +8,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import SECRET_KEY, SECURE_COOKIES
 from app.database import init_db
-from app.routers import activity, admin_api, agents, api, approvals, auth, command_admin, files, inventory, logs, playbooks, proposals, runs, settings
+from app.routers import activity, admin_api, agents, api, approvals, auth, command_admin, files, inventory, logs, playbooks, proposals, runs, schedules, settings
 from app.services import agents as agent_service
-from app.services import commands, git_import, retention, runner, scheduler, ssh_keys, workspace
+from app.services import commands, git_import, playbook_tags, retention, runner, scheduler, ssh_keys, workspace
 
 
 @asynccontextmanager
@@ -23,7 +23,9 @@ async def lifespan(app: FastAPI):
     commands.settle_stale(timedelta(0), "ulmo restarted while this was running")
     git_import.reconcile_orphaned_imports()
     workspace.clean_leftovers()
-    workspace.migrate_legacy_repo()  # also schedules the collections install and the caches
+    if not workspace.migrate_legacy_repo():  # a migration schedules the collections install and the caches itself
+        if not playbook_tags.cache_is_current(workspace.list_playbooks()):
+            workspace.schedule_refresh()  # e.g. first start after an upgrade that added the playbook hosts
     retention.prune()
     ssh_keys.ensure_symlinks()
     ssh_keys.ensure_public_keys()
@@ -67,4 +69,5 @@ app.include_router(logs.router)
 app.include_router(playbooks.router)
 app.include_router(proposals.router)
 app.include_router(runs.router)
+app.include_router(schedules.router)
 app.include_router(settings.router)

@@ -7,9 +7,10 @@ from sqlmodel import Session, select
 from app.config import AUTH_DISABLED
 from app.database import engine
 from app.deps import require_login
-from app.models import PlaybookSchedule, RunHistory
+from app.models import RunHistory
 from app.routers.files import LOGIN_REQUIRED
-from app.services import inventory, playbook_tags, runner, scheduler, workspace
+from app.routers.schedules import summary_by_playbook
+from app.services import playbook_tags, runner, workspace
 from app.templating import templates
 
 router = APIRouter(dependencies=[Depends(require_login)])
@@ -23,14 +24,14 @@ def dashboard(request: Request):
         result = tag_cache.get(pb["rel_path"], playbook_tags.EMPTY_RESULT)
         pb["tags"] = result["tags"]
         pb["tag_error"] = result["error"]
+        pb["limit"] = playbook_tags.limit_choices(result.get("hosts"))
+    summaries = summary_by_playbook()
     with Session(engine) as session:
-        crons = {s.rel_path: s.cron for s in session.exec(select(PlaybookSchedule)).all()}
         for pb in playbooks:
             pb["last_run"] = session.exec(
                 select(RunHistory).where(RunHistory.playbook == pb["rel_path"]).order_by(RunHistory.started_at.desc(), RunHistory.id.desc()).limit(1)
             ).first()
-            pb["cron"] = crons.get(pb["rel_path"], "")
-            pb["next_run"] = scheduler.next_run(pb["rel_path"]) if pb["cron"] else None
+            pb["schedules"] = summaries.get(pb["rel_path"])
     return templates.TemplateResponse(
         request,
         "dashboard.html",
@@ -38,7 +39,6 @@ def dashboard(request: Request):
             "playbooks": playbooks,
             "has_files": workspace.has_files(),
             "locked_by": workspace.active_runs(),
-            "hosts": inventory.list_hosts(),
         },
     )
 

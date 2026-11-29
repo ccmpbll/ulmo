@@ -266,8 +266,8 @@ pre.log {
 .limit-details, .extra-details { padding: 0; }
 .limit-details summary, .extra-details summary { cursor: pointer; list-style: none; display: inline-block; }
 .limit-details summary::-webkit-details-marker, .extra-details summary::-webkit-details-marker { display: none; }
-.limit-details summary::before, .extra-details summary::before { content: "▸ "; font-size: 0.65rem; }
-.limit-details[open] summary::before, .extra-details[open] summary::before { content: "▾ "; }
+.limit-details summary::before, .extra-details summary::before { content: "\25B6"; display: inline-block; width: 1em; margin-right: 6px; font-size: 0.7rem; line-height: 1; vertical-align: -1px; transition: transform 0.12s; }
+.limit-details[open] summary::before, .extra-details[open] summary::before { transform: rotate(90deg); }
 .extra-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 8px; }
 .extra-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; min-width: 0; }
 .extra-fields input { margin: 0; width: 100%; }
@@ -433,10 +433,6 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; fon
 .playbook-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; font-size: 0.85rem; color: var(--muted); }
 .playbook-facts .fact { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .playbook-facts a { color: inherit; }
-.schedule-details summary { cursor: pointer; color: var(--accent); font-size: 0.8rem; list-style: none; }
-.schedule-details summary::-webkit-details-marker { display: none; }
-.schedule-form { display: flex; gap: 8px; margin: 8px 0 0; }
-.schedule-form input { margin: 0; width: 260px; max-width: 100%; }
 .empty-state { padding: 28px 16px; text-align: center; }
 .empty-state p { margin: 4px 0; }
 
@@ -576,3 +572,81 @@ table.linediff tr.gap td { color: var(--muted); background: #181b22; padding: 2p
 .key-help h3 { margin: 0 0 6px; font-size: 1rem; }
 .key-help p { margin: 6px 0; line-height: 1.5; }
 .key-paths { margin: 6px 0; padding-left: 22px; line-height: 1.8; }
+
+/* Dropdowns: dark, with room for the longest option and the arrow */
+:root { color-scheme: dark; }
+select, form select {
+  -webkit-appearance: none; appearance: none; cursor: pointer;
+  background: #11141a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238a8f9c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+  border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: inherit; font-size: 0.9rem;
+  padding: 7px 34px 7px 10px; field-sizing: content; min-width: 7rem;
+}
+select:hover { border-color: #3a4050; }
+select:focus, input[type="time"]:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.18); }
+select option, select optgroup { background: var(--panel); color: var(--text); }
+input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(0.6); cursor: pointer; }
+
+/* Playbooks tab: Limit groups, single-host note, schedule summary */
+.chip-group { display: block; font-size: 0.72rem; margin: 8px 0 2px; }
+.limit-hint { font-size: 0.78rem; margin: 6px 0 0; }
+.runs-on { font-size: 0.8rem; }
+.badge.paused { background: rgba(160, 160, 160, 0.15); color: var(--muted); }
+
+/* Schedules list */
+.filterbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 12px; font-size: 0.82rem; }
+.filterbar select { min-width: 12rem; width: auto; display: inline-block; margin: 0; }
+.sched-name { font-weight: 600; }
+.when-cell code { font-size: 0.75rem; color: var(--muted); }
+.mini-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mini-chips span { font-size: 0.75rem; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); }
+table.schedules tr.paused td:not(.actions-cell):not(.m-status) { opacity: 0.55; }
+table.schedules td.m-status form { margin: 0; }
+.tz { font-size: 0.72rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+a.tz:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.switch { display: inline-flex !important; flex-direction: row !important; align-items: center; gap: 8px; cursor: pointer; color: var(--muted); font-size: 0.8rem; white-space: nowrap; margin: 0 !important; }
+.switch input { -webkit-appearance: none; appearance: none; width: 32px !important; height: 18px; padding: 0 !important; border: 0 !important; border-radius: 999px; background: #3a3f4b; position: relative; margin: 0 !important; cursor: pointer; transition: 0.15s; flex: none; display: inline-block !important; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: 0.15s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::after { left: 16px; }
+
+/* Schedule editor */
+.back { font-size: 0.85rem; color: var(--muted); display: inline-block; margin-bottom: 6px; }
+.sched-card { max-width: 860px; }
+.sched { font-size: 0.85rem; margin: 0; }
+.sched [hidden] { display: none !important; }
+.sched-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 14px; border-bottom: 1px solid var(--border); }
+.sched-meta label { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.sched-meta select, .sched-meta input { margin: 0; width: auto; min-width: 15rem; text-transform: none; letter-spacing: 0; font-size: 0.9rem; }
+.sched-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.sched-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.95rem; }
+.sched-when > span { display: inline-flex; align-items: center; gap: 6px; }
+.sched-when select, .sched-when input { display: inline-block; width: auto; margin: 0; }
+.sched-when select[name="preset"] { min-width: 10.5rem; }
+.sched-when select[name="dow"] { min-width: 9.5rem; }
+.sched-when input[type="time"] { padding: 6px 8px; }
+.sched-when input.cron { width: 12rem; font-family: ui-monospace, monospace; }
+.sched-when input.bad { border-color: var(--red); }
+.sched-body { padding: 12px 14px; display: grid; grid-template-columns: 110px 1fr; gap: 12px 14px; align-items: start; }
+.sched-body .lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding-top: 5px; }
+.sched .chip-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.sched .hint, .split-body .hint { color: var(--muted); font-size: 0.75rem; margin-top: 4px; }
+.sched .next { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sched .next span { font-size: 0.78rem; padding: 3px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border); }
+.sched .next span.hint { border: 0; background: none; padding: 0; margin: 0; }
+.cronline { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+.sched .err { font-size: 0.8rem; color: var(--red); }
+.placeholder-box { padding: 8px 12px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 0.8rem; }
+.sched-foot { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+.sched.off .sched-body { opacity: 0.45; }
+.tz-preview { margin: 10px 0 0; font-size: 0.85rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#tz-select { width: auto; min-width: 20rem; max-width: 100%; }
+@media (max-width: 600px) {
+  .sched-body { grid-template-columns: 1fr; gap: 4px; }
+  .sched-body .lbl { padding-top: 8px; }
+  .sched-head { flex-direction: column; align-items: flex-start; }
+  .sched-meta select, .sched-meta input, #tz-select { min-width: 0; width: 100%; }
+  .sched-meta label { width: 100%; }
+}
+.tag-chip.stale { border-style: dashed; border-color: var(--yellow); }
+.stale-note { font-size: 0.68rem; color: var(--yellow); }
+.warn-box { margin: 0; padding: 8px 12px; border: 1px solid rgba(224, 179, 65, 0.4); background: rgba(224, 179, 65, 0.08); border-radius: 8px; font-size: 0.8rem; }

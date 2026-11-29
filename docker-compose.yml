@@ -6,6 +6,8 @@ services:
     ports:
       - "8000:8000"
     environment:
+      # Time zone for schedule times (Settings can override it per install).
+      TZ: "${TZ:-UTC}"
       # Optional — if unset, a random key is generated on first startup and
       # persisted to ./data/secret_key, so this doesn't need to be set manually.
       # Set it explicitly only if you want a stable key across a fresh ./data

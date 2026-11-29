@@ -34,7 +34,7 @@ import app.auth as auth_module  # noqa: E402
 from app.database import engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.config import RUNNER_DATA_DIR  # noqa: E402
-from app.models import AdminAudit, AgentAudit, AgentRun, Approval, CommandRun, Proposal, RunHistory, SyncHistory, utcnow  # noqa: E402
+from app.models import AdminAudit, AgentAudit, AgentRun, Approval, CommandRun, Proposal, RunHistory, Schedule, SyncHistory, utcnow  # noqa: E402
 from app.routers import activity as activity_module  # noqa: E402
 from app.services import agents, retention, scheduler  # noqa: E402
 
@@ -496,25 +496,29 @@ def test_ansible_rows():
         page = admin.get("/ansible").text
         assert "Recent Runs" not in page and ">Playbooks</a>" in page and ">Inventory</a>" in page
         assert f'href="/runs/{run.id}"><span class="badge success">success</span></a>' in page and "Never run" in page and "Not scheduled" in page
-        assert page.count('action="/settings/playbook-schedule"') == 2 and ">Schedule</summary>" in page
+        assert page.count('href="/ansible/schedules/new?playbook=') == 2 and ">Schedules</a>" in page
         # Run sits beside the name, outside the form that holds the tag and host boxes, tied to it by id.
         for n in (1, 2):
             assert f'<button type="submit" form="run-{n}" class="run-btn">Run</button>' in page and f'<form method="post" action="/playbooks/run" class="playbook-run-form" id="run-{n}">' in page
-        assert page.count('name="rel_path" value="playbooks/rowtest.yml"') == 2, "the run form and the schedule form each name the playbook"
+        assert page.count('name="rel_path" value="playbooks/rowtest.yml"') == 1, "only the run form names the playbook now"
 
-        r = admin.post("/settings/playbook-schedule", data={"rel_path": "playbooks/rowtest.yml", "cron": "0 3 * * *"}, follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"].startswith("/ansible?ok=Schedule%20enabled"), "back on the Ansible page"
+        r = admin.post("/ansible/schedules", data={"rel_path": "playbooks/rowtest.yml", "preset": "daily", "time": "03:00", "enabled": "1"}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"].startswith("/ansible/schedules?ok=Schedule"), r.headers.get("location")
         page = admin.get("/ansible").text
-        assert "<code>0 3 * * *</code>" in page and "· next <time" in page and ">Edit schedule</summary>" in page
-        nxt = scheduler.next_run("playbooks/rowtest.yml")
+        assert ">1 schedule</a>" in page and "· next <time" in page
+        with Session(engine) as session:
+            sid = session.exec(select(Schedule)).one().id
+        nxt = scheduler.next_run(sid)
         assert nxt is not None and nxt.utcoffset() == timedelta(0) and nxt > utcnow(), "the next run is a UTC time in the future"
-        assert scheduler.next_run("playbooks/unrun.yml") is None
-        r = admin.post("/settings/playbook-schedule", data={"rel_path": "playbooks/rowtest.yml", "cron": "nope"}, follow_redirects=False)
-        assert r.headers["location"].startswith("/ansible?error="), "a bad schedule is refused where it was typed"
-        assert "<code>0 3 * * *</code>" in admin.get("/ansible").text, "and the old one is kept"
-        r = admin.post("/settings/playbook-schedule", data={"rel_path": "playbooks/rowtest.yml", "cron": ""}, follow_redirects=False)
-        assert r.headers["location"].startswith("/ansible?ok=Schedule%20disabled") and "<code>" not in admin.get("/ansible").text.split("playbook-row", 2)[1]
-        assert scheduler.next_run("playbooks/rowtest.yml") is None
+        r = admin.post(f"/ansible/schedules/{sid}", data={"rel_path": "playbooks/rowtest.yml", "preset": "custom", "cron": "nope", "enabled": "1"}, follow_redirects=False)
+        assert r.status_code == 400 and "Invalid cron expression" in r.text, "a bad schedule is refused where it was typed"
+        with Session(engine) as session:
+            assert session.get(Schedule, sid).cron == "0 3 * * *", "and the old one is kept"
+        r = admin.post(f"/ansible/schedules/{sid}/toggle", data={}, follow_redirects=False)
+        assert r.status_code == 303 and scheduler.next_run(sid) is None, "paused: no live job"
+        assert "paused" in admin.get("/ansible").text.split("class=\"playbook-row\"", 2)[1]
+        r = admin.post(f"/ansible/schedules/{sid}/delete", follow_redirects=False)
+        assert r.status_code == 303 and "Not scheduled" in admin.get("/ansible").text.split("class=\"playbook-row\"", 2)[1]
 
         settings_page = admin.get("/settings?tab=ansible").text
         assert "Playbook Schedules" not in settings_page and "schedules" not in admin.get("/settings").text.split("</nav>")[0]

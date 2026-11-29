@@ -32,6 +32,7 @@ class RunHistory(SQLModel, table=True):
     used_password: bool = False  # an SSH password was supplied for this run (the password itself is never stored)
     playbook_rev: Optional[str] = None  # digest of the playbook file as it was when the run started
     workspace_rev: Optional[str] = None  # digest of every file in the workspace at that moment
+    schedule_id: Optional[int] = None  # the Schedule that started this run, if one did
     started_at: datetime = Field(default_factory=utcnow)
     finished_at: Optional[datetime] = None
 
@@ -209,8 +210,24 @@ class AdminAudit(SQLModel, table=True):
 
 
 class PlaybookSchedule(SQLModel, table=True):
+    """The old one-schedule-per-playbook table. Only read once, by database._move_old_schedules();
+    the Schedule table replaced it."""
+
     rel_path: str = Field(primary_key=True)
     cron: str = ""  # empty = disabled
+
+
+class Schedule(SQLModel, table=True):
+    """A timed run of one playbook. A playbook can have several, each with its own tags and limit."""
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    rel_path: str = Field(index=True)
+    name: str = ""
+    cron: str
+    enabled: bool = True
+    tags: str = ""  # comma-separated --tags; empty = the whole playbook
+    limit: str = ""  # comma-separated --limit hosts/groups; empty = all of the playbook's hosts
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class SyncHistory(SQLModel, table=True):

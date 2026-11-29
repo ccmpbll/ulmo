@@ -58,6 +58,51 @@
   </div>
 </div>
 
+<div class="settings-section" id="schedules">
+  <h2>Schedules</h2>
+  <div class="card">
+    <form method="post" action="/settings/schedule-timezone">
+      <label>Time zone
+        <select name="schedule_timezone" id="tz-select">
+          <option value=""{% if not settings.schedule_timezone %} selected{% endif %}>Container default ({{ container_zone }})</option>
+          {% set ns = namespace(group="") %}
+          {% for z in zones %}
+          {% set g = z.split("/")[0] if "/" in z else "" %}
+          {% if g != ns.group %}{% if ns.group %}</optgroup>{% endif %}{% if g %}<optgroup label="{{ g }}">{% endif %}{% set ns.group = g %}{% endif %}
+          <option value="{{ z }}"{% if z == settings.schedule_timezone %} selected{% endif %}>{{ z | replace("_", " ") }}</option>
+          {% endfor %}
+          {% if ns.group %}</optgroup>{% endif %}
+        </select>
+      </label>
+      <div class="tz-preview"><span class="muted">Now there:</span> <b id="tz-now"></b> <span class="tz" id="tz-abbr"></span> <span class="muted" id="tz-off"></span></div>
+      <p class="hint">Schedule times are read in this zone, daylight saving included: "Every day at 03:00" stays at 03:00 when the clocks change. Run history is still stored in UTC and shown in your browser's time.</p>
+      <button type="submit">Save time zone</button>
+    </form>
+  </div>
+</div>
+<script>
+(function () {
+  var sel = document.getElementById("tz-select");
+  if (!sel || !window.Intl) return;
+  function part(z, style) {
+    try {
+      var p = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: style }).formatToParts(new Date());
+      return (p.find(function (x) { return x.type === "timeZoneName"; }) || {}).value || "";
+    } catch (e) { return ""; }
+  }
+  function show() {
+    var z = sel.value || {{ (container_zone if "/" in container_zone or container_zone == "UTC" else "") | tojson }} || undefined;
+    try {
+      document.getElementById("tz-now").textContent = new Intl.DateTimeFormat("en-GB", { timeZone: z, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date());
+    } catch (e) { document.getElementById("tz-now").textContent = ""; }
+    document.getElementById("tz-abbr").textContent = part(z, "short");
+    document.getElementById("tz-off").textContent = part(z, "longOffset").replace("GMT", "UTC");
+  }
+  sel.addEventListener("change", show);
+  show();
+})();
+</script>
+
 <div class="settings-section">
   <h2>Run limits</h2>
   <div class="card">
