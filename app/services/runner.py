@@ -118,6 +118,7 @@ def start_run(
     limit: str = "",
     extra_vars: str = "",
     ssh_password: str = "",
+    schedule_id: int | None = None,
 ) -> RunHistory:
     tags = tags.strip()
     limit = limit.strip()
@@ -139,6 +140,7 @@ def start_run(
                 limit=limit or None,
                 extra_vars=extra_vars or None,
                 used_password=bool(ssh_password),
+                schedule_id=schedule_id,
                 playbook_rev=workspace.file_version(playbook_rel_path),  # what is about to run:
                 workspace_rev=workspace.revision(),  # the files cannot change until the run ends (the workspace lock)
             )

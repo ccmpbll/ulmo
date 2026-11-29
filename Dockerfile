@@ -1,18 +1,22 @@
 FROM debian:bookworm-slim
 
 ARG VERSION=dev
+# TZ: the container's time zone, the default for schedule times (Settings > Ansible > Schedules can
+# override it). Set it to an IANA name such as America/New_York when running the container.
 ENV PYTHONUNBUFFERED=1 \
+    TZ=UTC \
     ULMO_DATA_DIR=/data \
     ULMO_VERSION=$VERSION \
     PATH="/opt/venv/bin:$PATH"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         python3 \
         python3-venv \
         git \
         openssh-client \
         sshpass \
         ca-certificates \
+        tzdata \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/venv
 

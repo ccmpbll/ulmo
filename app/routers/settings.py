@@ -8,7 +8,7 @@ from app.config import AUTH_DISABLED, SSH_KEY_LINK_HOMES
 from app.database import engine
 from app.deps import require_login
 from app.routers.files import LOGIN_REQUIRED
-from app.models import PlaybookSchedule, User
+from app.models import User
 from app.services import git_import, inventory, scheduler, settings_store, ssh_keys
 from app.templating import templates
 
@@ -34,12 +34,13 @@ def settings_page(request: Request, error: str | None = None, ok: str | None = N
         inventory_keys = ssh_keys.inventory_key_report([k["filename"] for k in keys], inventory.key_files())
         for key in keys:
             key["hosts"] = sorted({h for r in inventory_keys if r["name"] == key["filename"] for h in r["hosts"]})
+    tab = tab if tab in dict(TABS) else "ansible"  # an unknown tab shows Ansible, with everything that tab needs
     return templates.TemplateResponse(
         request,
         "settings.html",
         {
             "tabs": TABS,
-            "tab": tab if tab in dict(TABS) else "ansible",
+            "tab": tab,
             "settings": settings_store.get_all(),
             "users": users,
             "error": error,
@@ -48,6 +49,8 @@ def settings_page(request: Request, error: str | None = None, ok: str | None = N
             "ssh_link_warnings": ssh_keys.link_warnings(),
             "ssh_homes": [f"{h.rstrip('/')}/.ssh" for h in SSH_KEY_LINK_HOMES],
             "key_paths": ssh_keys.accepted_paths(),  # the same list the Inventory page shows
+            "zones": scheduler.zone_names() if tab == "ansible" else [],
+            "container_zone": scheduler.container_zone(),
             "inventory_keys": inventory_keys,
             "auth_disabled": AUTH_DISABLED,
         },
@@ -150,13 +153,18 @@ def download_backup(request: Request):
 
 @router.post("/settings/restore")
 async def restore_backup(request: Request, backup_file: UploadFile = File(...)):
+    if AUTH_DISABLED:  # a backup carries extra_args and schedules, so this is a way to run code
+        return RedirectResponse(f"/settings?tab=backup&error={quote(LOGIN_REQUIRED)}", status_code=303)
     try:
         text = (await backup_file.read()).decode("utf-8", errors="replace")
         applied, ignored = settings_store.import_yaml(text)
     except ValueError as exc:
         return RedirectResponse(f"/settings?tab=backup&error={quote(str(exc))}", status_code=303)
+    scheduler.reschedule_all()  # the time zone or the schedules may have changed
 
     message = f"Restored {len(applied)} setting(s)"
+    if "schedules" in applied:
+        message += f" and {applied['schedules']} schedule(s)"
     if ignored:
         message += f"; ignored unknown keys: {', '.join(ignored)}"
     return RedirectResponse(f"/settings?tab=backup&ok={quote(message)}", status_code=303)
@@ -222,34 +230,12 @@ def update_notifications(
     return RedirectResponse("/settings?tab=notify&ok=Notification+settings+saved", status_code=303)
 
 
-@router.post("/settings/playbook-schedule")
-def update_playbook_schedule(
-    request: Request,
-    rel_path: str = Form(...),
-    cron: str = Form(""),
-):
-    """Edited on the Ansible page, next to the playbook it belongs to."""
-    cron = cron.strip()
-    if cron:
-        from apscheduler.triggers.cron import CronTrigger
-        try:
-            CronTrigger.from_crontab(cron)
-        except ValueError:
-            return RedirectResponse(
-                f"/ansible?error={quote(f'Invalid cron expression for {rel_path}')}",
-                status_code=303,
-            )
-    with Session(engine) as session:
-        row = session.get(PlaybookSchedule, rel_path)
-        if row is None:
-            row = PlaybookSchedule(rel_path=rel_path, cron=cron)
-        else:
-            row.cron = cron
-        session.add(row)
-        session.commit()
-    scheduler.reschedule_playbook(rel_path, cron)
-    action = "enabled" if cron else "disabled"
-    return RedirectResponse(
-        f"/ansible?ok={quote(f'Schedule {action} for {rel_path}')}",
-        status_code=303,
-    )
+@router.post("/settings/schedule-timezone")
+def update_schedule_timezone(request: Request, schedule_timezone: str = Form("")):
+    try:
+        name = scheduler.check_zone(schedule_timezone)
+    except ValueError as exc:
+        return RedirectResponse(f"/settings?tab=ansible&error={quote(str(exc))}#schedules", status_code=303)
+    settings_store.set_many({"schedule_timezone": name})
+    scheduler.reschedule_all()  # every job's next fire time moves with the zone
+    return RedirectResponse(f"/settings?tab=ansible&ok={quote('Time zone saved')}#schedules", status_code=303)

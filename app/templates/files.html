@@ -11,7 +11,7 @@
   </div>
   <a class="btn secondary" href="/files/download.zip">Download all (zip)</a>
 </div>
-{{ subnav([("/ansible", "Playbooks", false), ("/inventory", "Inventory", false), ("/files", "Files", true)]) }}
+{{ subnav([("/ansible", "Playbooks", false), ("/ansible/schedules", "Schedules", false), ("/inventory", "Inventory", false), ("/files", "Files", true)]) }}
 {{ lock_banner(locked_by) }}
 {% if read_only %}<p class="error">Editing is off while <code>ULMO_DISABLE_AUTH</code> is set: without a login anyone who can reach this page could change what runs on your hosts.</p>{% endif %}
 

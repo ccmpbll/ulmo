@@ -467,27 +467,17 @@ def admin_audit(admin: str, action: str, detail: str = "") -> None:
 
 
 def follow_playbook(src: str, dst: str) -> None:
-    """A playbook moved to another playbook path: its grants and its schedule go with it. A move out
+    """A playbook moved to another playbook path: its grants and its schedules go with it. A move out
     of the playbooks folder (to old/, say) changes nothing here: it is no longer a playbook, so its
-    schedule is dropped with the other orphans and its grants name a path that no longer runs."""
+    schedules are dropped with the other orphans and its grants name a path that no longer runs."""
     if not workspace.is_playbook_path(dst):
         return
-    from app.models import PlaybookSchedule
-    from app.services import scheduler
+    from app.models import Schedule
 
     with Session(engine) as session:
         session.exec(update(Grant).where(Grant.playbook == src).values(playbook=dst))
-        schedule = session.get(PlaybookSchedule, src)
-        cron = None
-        if schedule is not None:
-            cron = schedule.cron
-            session.delete(schedule)
-            if session.get(PlaybookSchedule, dst) is None:
-                session.add(PlaybookSchedule(rel_path=dst, cron=cron))
+        session.exec(update(Schedule).where(Schedule.rel_path == src).values(rel_path=dst))
         session.commit()
-    if cron is not None:
-        scheduler.reschedule_playbook(src, "")  # drop the old job
-        scheduler.reschedule_playbook(dst, cron)
 
 
 workspace.on_move(follow_playbook)

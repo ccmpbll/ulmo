@@ -39,7 +39,7 @@ import app.auth as auth_module  # noqa: E402
 from app import database  # noqa: E402
 from app.database import engine, init_db  # noqa: E402
 from app.main import app  # noqa: E402
-from app.models import AdminToken, Agent, Approval, Grant, PlaybookSchedule, Proposal, RunHistory  # noqa: E402
+from app.models import AdminToken, Agent, Approval, Grant, Proposal, RunHistory, Schedule  # noqa: E402
 from app.services import agents, inventory, notifier, proposals, runner, scheduler, workspace  # noqa: E402
 
 inventory.list_hosts = lambda: ["web1", "web2"]
@@ -64,7 +64,7 @@ def reset():
     shutil.rmtree(WS, ignore_errors=True)
     shutil.rmtree(Path(DATA_DIR) / "ansible.history", ignore_errors=True)
     with Session(engine) as session:
-        for model in (Approval, Grant, PlaybookSchedule, Proposal):
+        for model in (Approval, Grant, Schedule, Proposal):
             for row in session.exec(select(model)).all():
                 session.delete(row)
         session.commit()
@@ -375,23 +375,27 @@ def test_a_moved_playbook_takes_its_grants_and_schedule():
     role = agents.create_role("movers")
     agents.add_grant(role.id, "playbooks/site.yaml", ["web1"])
     with Session(engine) as session:
-        session.add(PlaybookSchedule(rel_path="playbooks/site.yaml", cron="0 3 * * *"))
+        for cron in ("0 3 * * *", "0 5 * * 0"):  # a playbook can have several schedules; all of them move
+            session.add(Schedule(rel_path="playbooks/site.yaml", cron=cron))
         session.commit()
-    scheduler.reschedule_playbook("playbooks/site.yaml", "0 3 * * *")
+        ids = [s.id for s in session.exec(select(Schedule)).all()]
+    with Session(engine) as session:
+        for row in session.exec(select(Schedule)).all():
+            scheduler.apply(row)
 
     workspace.move("playbooks/site.yaml", "playbooks/web.yaml")
     with Session(engine) as session:
         assert [g.playbook for g in session.exec(select(Grant).where(Grant.role_id == role.id)).all()] == ["playbooks/web.yaml"]
-        assert [(s.rel_path, s.cron) for s in session.exec(select(PlaybookSchedule)).all()] == [("playbooks/web.yaml", "0 3 * * *")]
-    job = lambda rel: scheduler.scheduler.get_job(scheduler.PLAYBOOK_JOB_PREFIX + rel)  # noqa: E731  (the scheduler is not started here)
-    assert job("playbooks/web.yaml") is not None and job("playbooks/site.yaml") is None, "the job moved too"
+        assert sorted((s.rel_path, s.cron) for s in session.exec(select(Schedule)).all()) == [("playbooks/web.yaml", "0 3 * * *"), ("playbooks/web.yaml", "0 5 * * 0")]
+    job = lambda sid: scheduler.scheduler.get_job(scheduler.SCHEDULE_JOB_PREFIX + str(sid))  # noqa: E731  (the scheduler is not started here)
+    assert all(job(i) is not None for i in ids), "jobs are keyed by schedule, so they need no move"
 
-    # into old/: no longer a playbook, so the schedule goes (as for any orphan) and the grant is not carried
+    # into old/: no longer a playbook, so the schedules go (as for any orphan) and the grant is not carried
     workspace.move("playbooks/web.yaml", "playbooks/old/web.yaml")
     with Session(engine) as session:
-        assert session.exec(select(PlaybookSchedule)).all() == []
+        assert session.exec(select(Schedule)).all() == []
         assert [g.playbook for g in session.exec(select(Grant)).all()] == ["playbooks/web.yaml"]
-    assert job("playbooks/web.yaml") is None and job("playbooks/old/web.yaml") is None
+    assert all(job(i) is None for i in ids)
     # a file that was never a playbook moves without touching anything
     put("files/x.conf", "x")
     workspace.move("files/x.conf", "files/y.conf")

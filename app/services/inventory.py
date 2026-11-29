@@ -54,7 +54,7 @@ CONN_VARS = ("ansible_host", "ansible_port", "ansible_user", "ansible_ssh_user",
 
 def _data() -> dict:
     cached = _read_hosts_cache()
-    if cached is not None and "conn" in cached and time.time() - cached["ts"] < HOSTS_CACHE_TTL_SECONDS:
+    if cached is not None and "members" in cached and time.time() - cached["ts"] < HOSTS_CACHE_TTL_SECONDS:
         return cached
     return refresh_hosts_cache()
 
@@ -68,6 +68,11 @@ def list_groups() -> list[str]:
     --limit treats a name as a host OR a group, so callers that need a name to
     mean one host only must refuse names that are also groups."""
     return _data()["groups"]
+
+
+def group_members() -> dict[str, list[str]]:
+    """Each group's hosts, its child groups' hosts included."""
+    return _data().get("members", {})
 
 
 def host_conn(host: str) -> dict | None:
@@ -118,7 +123,7 @@ def refresh_hosts_cache() -> dict:
     if facts is None:
         # Unreadable right now (typically mid-edit): keep answering with the last inventory that
         # parsed, instead of an empty host list that refuses every host and grant.
-        facts = _last_good or {"hosts": [], "groups": [], "conn": {}}
+        facts = _last_good or {"hosts": [], "groups": [], "conn": {}, "members": {}}
     else:
         _last_good = facts
     data = {"ts": time.time(), **facts}
@@ -143,7 +148,7 @@ def _read_hosts_cache() -> dict | None:
 def _run_ansible_inventory() -> dict | None:
     """The inventory's facts; an empty set if there is no inventory file; None if ansible-inventory
     could not read it (a half-edited file), which the caller must not mistake for "no hosts"."""
-    empty = {"hosts": [], "groups": [], "conn": {}}
+    empty = {"hosts": [], "groups": [], "conn": {}, "members": {}}
     root = _inventory_root()
     if root is None or not root.exists():
         return empty
@@ -159,13 +164,36 @@ def _run_ansible_inventory() -> dict | None:
             return None
         data = json.loads(result.stdout)
         hostvars = data.get("_meta", {}).get("hostvars", {})
+        members = _members(data)
         return {
-            "hosts": sorted(hostvars),
+            "hosts": members["all"],  # hostvars alone misses a host that has no variables
             "groups": sorted(k for k in data if k != "_meta"),
             "conn": {h: {k: v[k] for k in CONN_VARS if k in v} for h, v in hostvars.items()},
+            "members": members,
         }
     except Exception:
         return None
+
+
+def _members(data: dict) -> dict[str, list[str]]:
+    """Group -> every host in it or in its children, from `ansible-inventory --list` output."""
+    out: dict[str, list[str]] = {}
+
+    def walk(group: str, seen: set) -> set:
+        if group in seen:
+            return set()
+        seen.add(group)
+        node = data.get(group) or {}
+        hosts = set(node.get("hosts") or [])
+        for child in node.get("children") or []:
+            hosts |= walk(child, seen)
+        return hosts
+
+    for group in data:
+        if group != "_meta":
+            out[group] = sorted(walk(group, set()))
+    out["all"] = sorted(set(out.get("all", [])) | set(data.get("_meta", {}).get("hostvars", {})))
+    return out
 
 
 def read_file(rel_path: str) -> dict:

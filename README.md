@@ -9,20 +9,28 @@ plus an API that lets scripts and AI agents run allowlisted playbooks and SSH co
 
 ## Features
 
-- **Playbooks:** pick tags (`--tags`) and hosts (`--limit`), watch a live colourised log with per-task
-  progress and a Play Recap, cancel, set a run timeout (60 min default) and a cron schedule per playbook.
+- **Playbooks:** pick tags (`--tags`) and hosts (`--limit`; the choices are the hosts the playbook's
+  `hosts:` reaches, from `ansible-playbook --list-hosts`, plus inventory groups that sit inside them), watch
+  a live colourised log with per-task progress and a Play Recap, cancel, set a run timeout (60 min default).
   Additional options on a run: extra vars (`--extra-vars`, saved in plain text with the run, so no
   secrets; refused while `ULMO_DISABLE_AUTH` is set) and an SSH password (`--ask-pass`, used for that run only and
   never stored), for example `ansible_ssh_user=root` plus the root password on a new host.
   A finished run that used tags lists the tasks no tag matched. Each run records the playbook's version and
   a revision of all files, and links to the saved copy it ran if the file has changed since.
+- **Schedules** (Ansible → Schedules): timed runs, several per playbook, each with its own name, tags and
+  limit. Pick every hour, every day or every week at a time, or type a cron expression; the editor shows the
+  next three runs. Pause one without losing it. Times are read in the zone set under Settings → Ansible →
+  Schedules (default: the container's `TZ`), daylight saving included. A scheduled run records which
+  schedule started it. Backups (Settings → Backup & restore) include the schedules.
+  **Upgrade note:** day-of-week numbers now follow standard cron (0 and 7 = Sunday). Before this, a
+  schedule like `0 3 * * 0` ran on Mondays; it now runs on Sundays. Check schedules that use day numbers.
 - **Files** (Ansible → Files): ulmo keeps your Ansible files (playbooks, inventory, `ansible.cfg`,
   `files/`). Browse them by folder, edit with syntax colours and line numbers, upload files or a zip,
   create, move, delete, or download everything as a zip. Every save keeps the old contents as a saved
   copy you can compare and Restore, and an edit from a stale page is refused, not merged. **The files are
   read-only while a playbook runs.** A file that does not parse, or a playbook that fails
   `ansible-playbook --syntax-check`, is saved with a warning. Moving a playbook takes its grants and
-  schedule with it. Editing, Import from Git and the Ansible settings (which include extra
+  schedules with it. Editing, Import from Git and the Ansible settings (which include extra
   `ansible-playbook` arguments) are off while `ULMO_DISABLE_AUTH` is set.
 - **Import from Git** (Settings → Ansible): a one-time copy of a repository into ulmo, not a sync; the
   previous files are kept as `ansible.before-import-*`. An old `./data/repo` checkout is copied across at
@@ -253,6 +261,8 @@ key (for Import from Git) can mount one in `docker-compose.yml`.
 - `ULMO_DATA_DIR`: where ulmo keeps everything; `/data` in the container, mounted from `./data`
 - `ULMO_SECURE_COOKIES=true`: mark the session cookie Secure; set it when served over TLS
 - `ULMO_SECRET_KEY`: pin the session-signing key; otherwise one is generated in `./data/secret_key`
+- `TZ`: the container's time zone (IANA name, e.g. `America/New_York`; default `UTC`), the default for
+  schedule times
 - `ULMO_SSH_LINK_HOMES`: comma-separated home dirs to symlink SSH keys into, if not `/home/ansible` or `/root`
 
 ## Data

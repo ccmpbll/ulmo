@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ "Edit" if row else "New" }} schedule - ulmo{% endblock %}
+{% block content %}
+<a class="back" href="/ansible/schedules">← Schedules</a>
+<div class="page-header">
+  <div>
+    <h1>{{ "Edit schedule" if row else "New schedule" }}</h1>
+    <p class="sub">Runs a playbook on a timer, with its own tags and limit.</p>
+  </div>
+</div>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+{% set opt = options.get(form.rel_path) %}
+<div class="card flush sched-card">
+  <form method="post" action="/ansible/schedules{% if row %}/{{ row.id }}{% endif %}" id="sched-form" class="sched">
+    <div class="sched-meta">
+      <label>Playbook
+        <select name="rel_path" id="sched-playbook" required>
+          <option value="" disabled hidden{% if not form.rel_path %} selected{% endif %}>Choose a playbook…</option>
+          {% for p in options %}<option value="{{ p }}"{% if p == form.rel_path %} selected{% endif %}>{{ p }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Name (optional)
+        <input type="text" name="name" value="{{ form.name }}" placeholder="e.g. nightly pull" maxlength="80" autocomplete="off" />
+      </label>
+    </div>
+    <div class="sched-head">
+      <div class="sched-when">
+        <select name="preset" id="sched-preset" aria-label="How often">
+          {% for v, label in [("hourly", "Every hour"), ("daily", "Every day"), ("weekly", "Every week"), ("custom", "Custom (cron)")] %}
+          <option value="{{ v }}"{% if form.preset == v %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <span class="w-dow">on <select name="dow" aria-label="Day">{% for d in days %}<option value="{{ loop.index0 }}"{% if form.dow == loop.index0 %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></span>
+        <span class="w-time">at <input type="time" name="time" value="{{ form.time }}" aria-label="Time" /></span>
+        <span class="w-cron"><input type="text" name="cron" class="cron" value="{{ form.cron }}" spellcheck="false" placeholder="m h dom mon dow" aria-label="Cron expression" /></span>
+        <a class="tz" href="/settings?tab=ansible#schedules" title="Change in Settings">{{ zone }}</a>
+      </div>
+      <label class="switch"><input type="checkbox" name="enabled" value="1"{% if form.enabled %} checked{% endif %} /> <span class="sw-label">{{ "On" if form.enabled else "Paused" }}</span></label>
+    </div>
+    <div class="sched-body">
+      <div class="lbl">Next runs</div>
+      <div><div class="next" id="sched-next"></div><div class="err" id="sched-err" hidden></div><div class="cronline" id="sched-cron"></div></div>
+      <div class="lbl">Tags</div>
+      <div id="sched-tags">
+        {% if not opt %}<div class="placeholder-box">Pick a playbook first.</div>
+        {% elif opt.tags or stale.tags %}<div class="chip-list">{% for t in opt.tags %}<label class="tag-chip"><input type="checkbox" name="tags" value="{{ t }}"{% if t in form.tags %} checked{% endif %} /> {{ t }}</label>{% endfor %}{% for t in stale.tags %}<label class="tag-chip stale" title="No longer in this playbook"><input type="checkbox" name="tags" value="{{ t }}" checked /> {{ t }} <span class="stale-note">gone</span></label>{% endfor %}</div><div class="hint">{% if stale.tags %}Marked "gone": saved before, no longer in this playbook. Untick to save. {% endif %}None ticked = the whole playbook.</div>
+        {% else %}<span class="hint">No tags in this playbook.</span>{% endif %}
+      </div>
+      <div class="lbl">Limit</div>
+      <div id="sched-limit">
+        {% if not opt %}<div class="placeholder-box">Pick a playbook first.</div>
+        {% elif opt.known and opt.hosts | length == 1 and not opt.groups and not stale.limit %}<span class="hint">Runs on <code>{{ opt.hosts[0] }}</code> only, nothing to limit.</span>
+        {% else %}<div class="chip-list">{% for h in opt.groups + opt.hosts %}<label class="tag-chip"><input type="checkbox" name="limit" value="{{ h }}"{% if h in form.limit %} checked{% endif %} /> {{ h }}</label>{% endfor %}{% for h in stale.limit %}<label class="tag-chip stale" title="No longer a host of this playbook"><input type="checkbox" name="limit" value="{{ h }}" checked /> {{ h }} <span class="stale-note">gone</span></label>{% endfor %}</div>
+        <div class="hint">{% if stale.limit %}Marked "gone": saved before, no longer reachable by this playbook. Untick to save. {% endif %}{% if not opt.known %}Couldn't work out this playbook's hosts, so every inventory host is shown. {% endif %}None ticked = all of the playbook's hosts.</div>{% endif %}
+      </div>
+      <div class="lbl" id="sched-var-lbl"{% if not opt or opt.known %} hidden{% endif %}></div>
+      <div id="sched-var-warn"{% if not opt or opt.known %} hidden{% endif %}>
+        <p class="warn-box">This playbook's <code>hosts:</code> needs a variable to work out (for example <code>{{ "{{ target }}" }}</code>). A scheduled run gets no extra vars, only the extra arguments in Settings, so unless those set it, every run will fail.</p>
+      </div>
+    </div>
+    <div class="sched-foot">
+      {% if row %}<button type="submit" form="sched-delete" class="secondary sm danger-ish">Delete</button>{% endif %}
+      <span class="spacer"></span>
+      <a class="btn secondary sm" href="/ansible/schedules">Cancel</a>
+      <button type="submit" class="sm">{{ "Save schedule" if row else "Create schedule" }}</button>
+    </div>
+  </form>
+  {% if row %}<form method="post" action="/ansible/schedules/{{ row.id }}/delete" id="sched-delete" onsubmit="return confirm('Delete this schedule?');"></form>{% endif %}
+</div>
+<script id="sched-options" type="application/json">{{ options | tojson }}</script>
+<script src="/static/schedule.js?v={{ STATIC_VERSION }}"></script>
+{% endblock %}

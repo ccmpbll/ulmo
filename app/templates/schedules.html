@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import subnav %}
+{% block title %}Schedules - ulmo{% endblock %}
+{% block content %}
+{% if request.query_params.get("error") %}<p class="error">{{ request.query_params.get("error") }}</p>{% endif %}
+{% if request.query_params.get("ok") %}<p class="ok">{{ request.query_params.get("ok") }}</p>{% endif %}
+
+<div class="page-header">
+  <div>
+    <h1>Ansible</h1>
+    <p class="sub">Timed playbook runs. Times are in <a href="/settings?tab=ansible#schedules">{{ zone }}</a>.</p>
+  </div>
+  <a class="btn" href="/ansible/schedules/new{% if playbook %}?playbook={{ playbook | urlencode }}{% endif %}">New schedule</a>
+</div>
+{{ subnav([("/ansible", "Playbooks", false), ("/ansible/schedules", "Schedules", true), ("/inventory", "Inventory", false), ("/files", "Files", false)]) }}
+
+<form method="get" action="/ansible/schedules" class="filterbar">
+  <select name="playbook" aria-label="Show schedules for" onchange="this.form.submit()">
+    <option value="">All playbooks</option>
+    {% for p in playbooks %}<option value="{{ p }}"{% if p == playbook %} selected{% endif %}>{{ p }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="secondary sm">Show</button></noscript>
+  <span class="muted">{{ schedules | length }} schedule{{ "s" if schedules | length != 1 }} · {{ on_count }} on</span>
+</form>
+
+<div class="card flush">
+  <table class="stack schedules">
+    <thead><tr><th>Schedule</th><th></th><th>When</th><th>Tags</th><th>Limit</th><th>Next run</th><th></th></tr></thead>
+    <tbody>
+      {% for s in schedules %}
+      {% set r = s.row %}
+      <tr{% if not r.enabled %} class="paused"{% endif %}>
+        <td data-label="Schedule" class="m-title">{% if r.name %}<span class="sched-name">{{ r.name }}</span><br /><span class="muted">{{ r.rel_path }}</span>{% else %}{{ r.rel_path }}{% endif %}</td>
+        <td data-label="" class="m-status">
+          <form method="post" action="/ansible/schedules/{{ r.id }}/toggle">
+            {% if playbook %}<input type="hidden" name="playbook" value="{{ playbook }}" />{% endif %}
+            <label class="switch"><input type="checkbox" name="enabled" value="1"{% if r.enabled %} checked{% endif %} onchange="this.form.submit()" aria-label="Schedule on" /> <span>{{ "On" if r.enabled else "Paused" }}</span></label>
+            <noscript><button type="submit" class="secondary sm">Save</button></noscript>
+          </form>
+        </td>
+        <td data-label="When" class="when-cell">{{ s.when }} <a class="tz" href="/settings?tab=ansible#schedules">{{ zone }}</a><br /><code>{{ r.cron }}</code></td>
+        <td data-label="Tags">{% if s.tags %}<div class="mini-chips">{% for t in s.tags %}<span>{{ t }}</span>{% endfor %}</div>{% else %}<span class="muted">all</span>{% endif %}</td>
+        <td data-label="Limit">{% if s.limit %}<div class="mini-chips">{% for h in s.limit %}<span>{{ h }}</span>{% endfor %}</div>{% else %}<span class="muted">all of the playbook's hosts</span>{% endif %}</td>
+        <td data-label="Next run">{% if s.invalid %}<span class="badge failed" title="The cron expression could not be read, so this schedule never runs. Edit it to fix.">never runs</span>{% elif not r.enabled %}<span class="muted">paused</span>{% elif s.next %}{{ s.next | local_ago }}{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td data-label="" class="actions-cell"><div class="actions"><a class="btn secondary sm" href="/ansible/schedules/{{ r.id }}">Edit</a></div></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted full">No schedules{{ " for this playbook" if playbook }}. <a href="/ansible/schedules/new{% if playbook %}?playbook={{ playbook | urlencode }}{% endif %}">Add one</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -12,7 +12,7 @@
   </div>
   <a class="btn secondary" href="/files">Edit files</a>
 </div>
-{{ subnav([("/ansible", "Playbooks", true), ("/inventory", "Inventory", false), ("/files", "Files", false)]) }}
+{{ subnav([("/ansible", "Playbooks", true), ("/ansible/schedules", "Schedules", false), ("/inventory", "Inventory", false), ("/files", "Files", false)]) }}
 
 {{ lock_banner(locked_by) }}
 <div class="card flush">
@@ -38,15 +38,9 @@
         {% if pb.last_run %}Last run <a href="/runs/{{ pb.last_run.id }}"><span class="badge {{ pb.last_run.status }}">{{ pb.last_run.status }}</span></a> {{ pb.last_run.started_at | local_ago }}{% else %}<span class="muted">Never run</span>{% endif %}
       </span>
       <span class="fact">
-        {% if pb.cron %}Runs <code>{{ pb.cron }}</code>{% if pb.next_run %} · next {{ pb.next_run | local_ago }}{% endif %}{% else %}<span class="muted">Not scheduled</span>{% endif %}
-        <details class="schedule-details">
-          <summary>{{ "Edit schedule" if pb.cron else "Schedule" }}</summary>
-          <form method="post" action="/settings/playbook-schedule" class="schedule-form">
-            <input type="hidden" name="rel_path" value="{{ pb.rel_path }}" />
-            <input type="text" name="cron" value="{{ pb.cron }}" placeholder="*/30 * * * *  (blank = off)" aria-label="Cron schedule for {{ pb.name }}" />
-            <button type="submit" class="secondary sm">Save</button>
-          </form>
-        </details>
+        {% set sc = pb.schedules %}
+        {% if sc %}<a href="/ansible/schedules?playbook={{ pb.rel_path | urlencode }}">{{ sc.count }} schedule{{ "s" if sc.count != 1 }}</a>{% if sc.next %} · next {{ sc.next | local_ago }}{% elif not sc.on %} <span class="badge paused">paused</span>{% endif %}
+        {% else %}<span class="muted">Not scheduled</span> · <a href="/ansible/schedules/new?playbook={{ pb.rel_path | urlencode }}">Add</a>{% endif %}
       </span>
     </div>
     <button type="submit" form="run-{{ loop.index }}" class="run-btn">Run</button>
@@ -54,9 +48,9 @@
       <input type="hidden" name="rel_path" value="{{ pb.rel_path }}" />
       <div class="run-options">
         {% if pb.tags %}
-        <div class="chip-section">
-          <span class="chip-label muted">Tags</span>
-          <div class="chip-list">
+        <details class="limit-details">
+          <summary class="chip-label muted">Tags</summary>
+          <div class="chip-list" style="margin-top:6px;">
             {% for tag in pb.tags %}
             <label class="tag-chip">
               <input type="checkbox" name="tags" value="{{ tag }}" />
@@ -64,15 +58,28 @@
             </label>
             {% endfor %}
           </div>
-        </div>
+        </details>
         {% elif pb.tag_error %}
         <span class="muted" style="font-size:0.78rem;">couldn't list tags</span>
         {% endif %}
-        {% if hosts %}
+        {% set lim = pb.limit %}
+        {% if lim.known and lim.hosts | length == 1 and not lim.groups %}
+        <span class="muted runs-on">Runs on <code>{{ lim.hosts[0] }}</code> only</span>
+        {% elif lim.hosts %}
         <details class="limit-details">
           <summary class="chip-label muted">Limit hosts</summary>
+          {% if not lim.known %}<p class="limit-hint muted">Couldn't work out this playbook's hosts (for example <code>hosts:</code> is a variable), so every inventory host is shown.</p>{% endif %}
+          {% if lim.groups %}
+          <span class="chip-group muted">Groups</span>
+          <div class="chip-list">
+            {% for group in lim.groups %}
+            <label class="tag-chip"><input type="checkbox" name="limit" value="{{ group }}" /> {{ group }}</label>
+            {% endfor %}
+          </div>
+          <span class="chip-group muted">Hosts</span>
+          {% endif %}
           <div class="chip-list" style="margin-top:6px;">
-            {% for host in hosts %}
+            {% for host in lim.hosts %}
             <label class="tag-chip">
               <input type="checkbox" name="limit" value="{{ host }}" />
               {{ host }}
