@@ -3,7 +3,10 @@ FROM debian:trixie-20261123-slim
 ARG VERSION=dev
 # TZ: the container's time zone, the default for schedule times (Settings > Ansible > Schedules can
 # override it). Set it to an IANA name such as America/New_York when running the container.
+# PYTHONWARNINGS: ansible-core 2.22 imports cryptography's DSA support, which warns on every run.
+# Only that one message is hidden; any other warning still shows.
 ENV PYTHONUNBUFFERED=1 \
+    PYTHONWARNINGS="ignore:DSA is deprecated" \
     TZ=UTC \
     ULMO_DATA_DIR=/data \
     ULMO_VERSION=$VERSION \
