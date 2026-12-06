@@ -79,7 +79,8 @@
         extensions: [
           basicSetup, keymap.of([indentWithTab]), indentUnit.of("  "), EditorState.tabSize.of(2), oneDark,
           lang ? lang() : [], EditorState.readOnly.of(box.readOnly),  // read-only stays focusable and selectable
-          EditorView.contentAttributes.of({ "aria-labelledby": "file-label" }),
+          // inputmode none: a locked file keeps the phone keyboard down (typing would do nothing)
+          EditorView.contentAttributes.of(box.readOnly ? { "aria-labelledby": "file-label", inputmode: "none" } : { "aria-labelledby": "file-label" }),
         ],
       }),
     });
