@@ -31,14 +31,12 @@ jobs:
 
       - name: Rebuild the bundle
         run: |
-          cd tools/codemirror
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" -w /tmp node:22-alpine sh -c '
-            cp /src/package.json /src/package-lock.json /src/entry.js . && npm ci --silent &&
-            npx esbuild entry.js --bundle --minify --format=iife --legal-comments=eof --outfile=/out/codemirror.js'
+          docker build -q -t ulmo-codemirror tools/codemirror
+          docker run --rm ulmo-codemirror cat /b/codemirror.js > /tmp/codemirror.js
 
       - name: Compare with the committed copy
         run: |
-          if ! cmp -s tools/codemirror/out/codemirror.js app/static/vendor/codemirror.js; then
+          if ! cmp -s /tmp/codemirror.js app/static/vendor/codemirror.js; then
             echo "::error::app/static/vendor/codemirror.js is out of date. Run ./tools/codemirror/build.sh and commit the result."
             exit 1
           fi

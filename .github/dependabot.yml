@@ -11,8 +11,9 @@ updates:
     schedule: { interval: monthly }
     groups: { actions: { patterns: ["*"] } }
 
+  # Both Dockerfiles pin exact tags (dated Debian, exact Node) so there is something to bump.
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /tools/codemirror]
     schedule: { interval: monthly }
 
   # The editor bundle. A PR here only bumps the lockfile: run ./tools/codemirror/build.sh and push

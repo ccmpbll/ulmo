@@ -514,9 +514,9 @@ table.files-table, table.files-table details { width: 100%; }
 
 /* File editor: CodeMirror (vendor/codemirror.js, one-dark theme) in place of the textarea. 16px stops iOS zooming on focus. */
 .code-edit { margin-top: 6px; }
-.code-edit .cm-editor { height: 34rem; min-height: 12rem; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; font-size: 0.88rem; }
+.code-edit .cm-editor { height: 34rem; min-height: 12rem; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; }
 .code-edit .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.5; }
-@media (pointer: coarse) { .code-edit .cm-editor { font-size: 16px; height: 60vh; } }
+@media (pointer: coarse), (hover: none) { .code-edit .cm-editor { height: 60vh; } }
 /* Viewer: the numbers sit beside the code and scroll down with it; the code scrolls sideways on its own. */
 .code-view { display: flex; align-items: stretch; background: #282c34; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.5; }
 .code-view .code-nums { flex: none; margin: 0; padding: 1em 10px 1em 16px; text-align: right; color: #5c6370; border-right: 1px solid var(--border); user-select: none; font: inherit; }

@@ -6,4 +6,3 @@ data/
 .localdata/
 .env
 .DS_Store
-tools/codemirror/out/

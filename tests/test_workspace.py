@@ -1290,6 +1290,9 @@ def test_editor_language():
     plain = admin.get("/files/edit?path=files/Caddyfile").text
     assert 'data-lang=""' in plain and "codemirror.js" in plain, "a plain file still gets the editor, uncoloured"
     assert 'data-lang="yaml"' in admin.get("/files/edit?path=playbooks/new.yaml").text, "a new file is coloured by the name typed"
+    # Save posts the textarea, so the editor's text must be copied into it on submit, or edits are lost.
+    assert 'name="text" id="file-text"' in page
+    assert re.search(r'addEventListener\("submit", \(\) => \{ box\.value = current\(\); \}\)', page), "editor text not copied into the form"
 
 
 def test_line_numbers():

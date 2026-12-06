@@ -38,7 +38,7 @@
   <form method="post" action="/files/save" id="edit-form">
     <input type="hidden" name="path" value="{{ rel_path }}" />
     <input type="hidden" name="base" value="{{ base }}" />
-    <label for="file-text">Contents</label>
+    <label for="file-text" id="file-label">Contents</label>
       <div class="code-edit" id="code-edit" data-lang="{{ hl_lang }}">
         <textarea class="code" name="text" id="file-text" rows="28" spellcheck="false" wrap="off" {{ 'readonly' if frozen }}>
 {{ text }}</textarea>
@@ -78,12 +78,14 @@
         doc: box.value,
         extensions: [
           basicSetup, keymap.of([indentWithTab]), indentUnit.of("  "), EditorState.tabSize.of(2), oneDark,
-          lang ? lang() : [], EditorState.readOnly.of(box.readOnly), EditorView.editable.of(!box.readOnly),
+          lang ? lang() : [], EditorState.readOnly.of(box.readOnly),  // read-only stays focusable and selectable
+          EditorView.contentAttributes.of({ "aria-labelledby": "file-label" }),
         ],
       }),
     });
     box.style.display = "none";
     current = () => view.state.doc.toString();
+    // Save posts the textarea, so copy the editor's text into it first.
     document.getElementById("edit-form").addEventListener("submit", () => { box.value = current(); });
   }
   // Warn before leaving with unsaved changes.
