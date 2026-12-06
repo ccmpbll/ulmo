@@ -22,3 +22,23 @@ jobs:
 
       - name: Run self-checks
         run: ./tests/run_all.sh
+
+  codemirror-bundle:
+    # app/static/vendor/codemirror.js must be what tools/codemirror/package-lock.json builds.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rebuild the bundle
+        run: |
+          cd tools/codemirror
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/out:/out" -w /tmp node:22-alpine sh -c '
+            cp /src/package.json /src/package-lock.json /src/entry.js . && npm ci --silent &&
+            npx esbuild entry.js --bundle --minify --format=iife --legal-comments=eof --outfile=/out/codemirror.js'
+
+      - name: Compare with the committed copy
+        run: |
+          if ! cmp -s tools/codemirror/out/codemirror.js app/static/vendor/codemirror.js; then
+            echo "::error::app/static/vendor/codemirror.js is out of date. Run ./tools/codemirror/build.sh and commit the result."
+            exit 1
+          fi

@@ -471,7 +471,7 @@ def test_nothing_loads_from_the_internet():
     for f in templates.glob("*.html"):
         text = f.read_text()
         assert not re.search(r'<(script|link)[^>]+(src|href)="https?://', text), f"{f.name} loads from another site"
-    for name in ("highlight.min.js", "atom-one-dark.min.css", "ansi_up.js"):
+    for name in ("highlight.min.js", "atom-one-dark.min.css", "ansi_up.js", "codemirror.js"):
         r = admin.get(f"/static/vendor/{name}")
         assert r.status_code == 200 and len(r.content) > 500, name
     assert "htmx" not in admin.get("/").text
