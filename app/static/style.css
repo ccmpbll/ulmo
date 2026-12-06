@@ -496,16 +496,6 @@ tr.subrow details summary::before { content: ""; flex: none; width: 0; height: 0
 tr.subrow details[open] summary::before { transform: rotate(90deg); }
 /* the files inside line up under the folder's name, past the arrow */
 
-/* File editor: syntax colours drawn in a <pre> under a transparent textarea. Both use the same box, font and padding. */
-.code-edit { position: relative; margin-top: 6px; }
-.code-edit textarea.code { margin-top: 0; position: relative; }
-.code-edit .code-hl { display: none; position: absolute; inset: 0; margin: 0; padding: 8px 10px; border: 1px solid transparent; border-radius: 6px; overflow: hidden; pointer-events: none;
-  box-sizing: border-box; background: transparent; color: #abb2bf; white-space: pre; tab-size: 8;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.5; }
-.code-edit .code-hl code { display: block; min-width: max-content; padding: 0 30px 40px 0; font: inherit; background: none; }
-.code-edit.hl-on .code-hl { display: block; }
-.code-edit.hl-on textarea.code { color: transparent; caret-color: var(--text); background: transparent; }
-.code-edit.hl-on { background: #11141a; border-radius: 6px; }
 table.files-table, table.files-table details { width: 100%; }
 /* the outer table and each folder's inner table share these column widths, so the sizes line up */
 @media (min-width: 641px) {
@@ -522,12 +512,11 @@ table.files-table, table.files-table details { width: 100%; }
   tr.subrow details summary { padding: 14px 16px; }
 }
 
-/* Line numbers. Editor: a gutter over the left of the textarea (the text is padded past it); it scrolls with the text. */
-.code-edit textarea.code, .code-edit .code-hl { padding-left: calc(var(--digits, 2) * 1ch + 30px); }
-.code-edit .code-gutter { position: absolute; z-index: 2; left: 1px; top: 1px; margin: 0; padding: 8px 0 0; width: calc(var(--digits, 2) * 1ch + 20px); overflow: hidden;
-  box-sizing: border-box; text-align: right; color: #5c6370; background: #11141a; border-right: 1px solid var(--border); border-radius: 5px 0 0 5px;
-  pointer-events: none; user-select: none; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.5; }
-.code-edit .code-gutter code { display: block; padding: 0 10px 40px 0; font: inherit; background: none; }
+/* File editor: CodeMirror (vendor/codemirror.js, one-dark theme) in place of the textarea. 16px stops iOS zooming on focus. */
+.code-edit { margin-top: 6px; }
+.code-edit .cm-editor { height: 34rem; min-height: 12rem; resize: vertical; overflow: hidden; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; }
+.code-edit .cm-scroller { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.5; }
+@media (pointer: coarse), (hover: none) { .code-edit .cm-editor { height: 60vh; } }
 /* Viewer: the numbers sit beside the code and scroll down with it; the code scrolls sideways on its own. */
 .code-view { display: flex; align-items: stretch; background: #282c34; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88rem; line-height: 1.5; }
 .code-view .code-nums { flex: none; margin: 0; padding: 1em 10px 1em 16px; text-align: right; color: #5c6370; border-right: 1px solid var(--border); user-select: none; font: inherit; }

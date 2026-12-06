@@ -1,0 +1,24 @@
+# Monthly, one grouped PR per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: monthly }
+    groups: { python: { patterns: ["*"] } }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+
+  # Both Dockerfiles pin exact tags (dated Debian, exact Node) so there is something to bump.
+  - package-ecosystem: docker
+    directories: [/, /tools/codemirror]
+    schedule: { interval: monthly }
+
+  # The editor bundle. A PR here only bumps the lockfile: run ./tools/codemirror/build.sh and push
+  # the new app/static/vendor/codemirror.js, or the "codemirror-bundle" check stays red.
+  - package-ecosystem: npm
+    directory: /tools/codemirror
+    schedule: { interval: monthly }
+    groups: { codemirror: { patterns: ["*"] } }

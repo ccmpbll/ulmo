@@ -1286,10 +1286,13 @@ def test_editor_language():
     workspace.store("playbooks/a.yaml", b"- hosts: all\n", base="")
     workspace.store("files/Caddyfile", b"a {\n}\n", base="")
     page = admin.get("/files/edit?path=playbooks/a.yaml").text
-    assert 'data-lang="yaml"' in page and "highlight.min.js" in page
+    assert 'data-lang="yaml"' in page and "codemirror.js" in page
     plain = admin.get("/files/edit?path=files/Caddyfile").text
-    assert 'data-lang=""' in plain and "highlight.min.js" not in plain
+    assert 'data-lang=""' in plain and "codemirror.js" in plain, "a plain file still gets the editor, uncoloured"
     assert 'data-lang="yaml"' in admin.get("/files/edit?path=playbooks/new.yaml").text, "a new file is coloured by the name typed"
+    # Save posts the textarea, so the editor's text must be copied into it on submit, or edits are lost.
+    assert 'name="text" id="file-text"' in page
+    assert "box.value = current()" in page, "editor text not copied into the form"
 
 
 def test_line_numbers():
@@ -1305,11 +1308,6 @@ def test_line_numbers():
     assert nums("three.yaml") == ["1", "2", "3"], "a trailing newline does not make a fourth line"
     assert nums("nonl.yaml") == ["1", "2"]
     assert nums("empty.yaml") == ["1"]
-    # the editor has the gutter for coloured and plain files alike (the numbers themselves are drawn by the page's script)
-    for path in ("playbooks/three.yaml", "playbooks/new.yaml"):
-        assert 'id="file-gutter"' in admin.get(f"/files/edit?path={path}").text, path
-    workspace.store("files/plain", b"x\n", base="")
-    assert 'id="file-gutter"' in admin.get("/files/edit?path=files/plain").text
 
 
 def test_files_page_groups():
