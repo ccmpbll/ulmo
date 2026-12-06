@@ -1,4 +1,4 @@
-FROM debian:bookworm-20261123-slim
+FROM debian:trixie-20261123-slim
 
 ARG VERSION=dev
 # TZ: the container's time zone, the default for schedule times (Settings > Ansible > Schedules can
