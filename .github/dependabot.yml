@@ -5,6 +5,11 @@ updates:
     directory: /
     schedule: { interval: monthly }
     groups: { python: { patterns: ["*"] } }
+    ignore:
+      # Newer ansible-core lines need a newer Python than the container's (Debian bookworm, 3.11).
+      # Move the base image first, then the Ansible line, on purpose.
+      - dependency-name: ansible-core
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
