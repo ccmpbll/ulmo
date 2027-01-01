@@ -23,8 +23,8 @@ templates.env.globals["agent_runs_on"] = agents.runs_enabled
 
 
 def _utc(ts: datetime) -> datetime:
-    """The database hands timestamps back without a timezone, but they are all UTC. Without an offset
-    in the <time> tag a browser would read the digits as its own local time."""
+    """Show every time in UTC; a time without a zone is taken as UTC. Without an offset in the <time>
+    tag a browser would read the digits as its own local time."""
     return ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts.astimezone(timezone.utc)
 
 

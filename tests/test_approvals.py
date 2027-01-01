@@ -275,6 +275,27 @@ def test_approving_repeats_the_checks():
     admin.post(f"/approvals/{aid}/approve")
     assert _approval(aid).status == "failed" and "disabled" in _approval(aid).note
 
+    # agent with an expiry date: refused once it has passed, allowed before
+    agent, _, aid = pending("late-expired")
+    with Session(engine) as session:
+        row = session.get(Agent, agent.id)
+        row.expires_at = utcnow() - timedelta(seconds=1)
+        session.add(row)
+        session.commit()
+    admin.post(f"/approvals/{aid}/approve")
+    assert _approval(aid).status == "failed" and "expired" in _approval(aid).note
+    assert len(ssh_calls) == before, "nothing ran"
+    agent, _, aid = pending("still-valid")
+    with Session(engine) as session:
+        row = session.get(Agent, agent.id)
+        row.expires_at = utcnow() + timedelta(days=1)
+        session.add(row)
+        session.commit()
+    admin.post(f"/approvals/{aid}/approve")
+    _wait_ssh(before + 1)
+    assert _approval(aid).status == "approved"
+    before += 1
+
     # role lost the command meanwhile
     _, role, aid = pending("late-role")
     agents.set_role_commands(role.id, ["uptime"])
@@ -632,7 +653,7 @@ def test_hourly_limit_counts_each_request_once():
         session.commit()
     assert agents.requests_last_hour(agent) == 0 and _post(token, "uptime").status_code in (200, 202)
     with Session(engine) as session:
-        assert not any(r.at < (utcnow() - timedelta(hours=1)).replace(tzinfo=None) for r in session.exec(select(AgentRequest)).all()), "old rows are cleared as new ones arrive"
+        assert not any(r.at < utcnow() - timedelta(hours=1) for r in session.exec(select(AgentRequest)).all()), "old rows are cleared as new ones arrive"
 
 
 def test_the_limit_holds_under_concurrent_requests():
