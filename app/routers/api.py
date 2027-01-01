@@ -43,7 +43,6 @@ def _log_tail(run_id: int) -> str:
 
 
 def _iso(ts: datetime | None) -> str | None:
-    # SQLite returns naive datetimes; everything stored is UTC.
     return ts.replace(tzinfo=timezone.utc).isoformat() if ts else None
 
 

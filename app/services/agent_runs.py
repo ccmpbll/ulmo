@@ -95,7 +95,7 @@ def start_approved(approval: Approval) -> int:
     its role, the host and the command may all have changed while it waited."""
     with Session(engine) as session:
         agent = session.get(Agent, approval.agent_id)
-    if agent is None or not agent.enabled or (agent.expires_at is not None and agent.expires_at <= utcnow().replace(tzinfo=None)):
+    if agent is None or not agent.enabled or (agent.expires_at is not None and agent.expires_at <= utcnow()):
         raise Refused(403, "the agent is disabled, expired or deleted")
     if approval.kind == "command":
         template, host, values = precheck_command(agent, approval.target, approval.host, json.loads(approval.params))

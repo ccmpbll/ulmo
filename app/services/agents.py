@@ -59,7 +59,7 @@ def token_state(session: Session, row, disabled_reason: str, touch: bool = True)
     would be a second write per call."""
     if not row.enabled:
         return disabled_reason
-    now = utcnow().replace(tzinfo=None)  # SQLite hands datetimes back naive; they are UTC
+    now = utcnow()
     if row.expires_at is not None and row.expires_at <= now:
         return "token expired"
     if touch and (row.last_used_at is None or now - row.last_used_at > LAST_USED_REFRESH):
