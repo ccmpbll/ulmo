@@ -21,12 +21,22 @@ class AnonymousUser:
 ANONYMOUS_USER = AnonymousUser()
 
 
+# bcrypt reads only the first 72 bytes and, since 5.0, raises on anything longer.
+MAX_PASSWORD_BYTES = 72
+PASSWORD_TOO_LONG = f"Password is too long (at most {MAX_PASSWORD_BYTES} bytes)."
+
+
+def password_too_long(password: str) -> bool:
+    return len(password.encode()) > MAX_PASSWORD_BYTES
+
+
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    # Cut, not refused: bcrypt before 5.0 cut longer passwords itself, so existing ones must still work.
+    return bcrypt.checkpw(password.encode()[:MAX_PASSWORD_BYTES], password_hash.encode())
 
 
 def any_user_exists() -> bool:

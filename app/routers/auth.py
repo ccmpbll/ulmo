@@ -1,13 +1,17 @@
+from urllib.parse import quote
+
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlmodel import Session, select
 
 from app.auth import (
+    PASSWORD_TOO_LONG,
     any_user_exists,
     create_user,
     current_user,
     get_user_by_username,
     hash_password,
+    password_too_long,
     verify_password,
 )
 from app.config import AUTH_DISABLED
@@ -51,6 +55,8 @@ def setup_submit(
         return templates.TemplateResponse(
             request, "setup.html", {"error": "Passwords do not match."}
         )
+    if password_too_long(password):
+        return templates.TemplateResponse(request, "setup.html", {"error": PASSWORD_TOO_LONG})
     user = create_user(username.strip(), password)
     request.session["user_id"] = user.id
     return RedirectResponse("/", status_code=303)
@@ -104,6 +110,8 @@ def change_password(
         return RedirectResponse("/settings?tab=account&error=Current+password+is+incorrect", status_code=303)
     if new_password != new_password_confirm:
         return RedirectResponse("/settings?tab=account&error=New+passwords+do+not+match", status_code=303)
+    if password_too_long(new_password):
+        return RedirectResponse(f"/settings?tab=account&error={quote(PASSWORD_TOO_LONG)}", status_code=303)
     with Session(engine) as session:
         db_user = session.get(User, user.id)
         if db_user is None:
@@ -122,6 +130,8 @@ def add_user(request: Request, username: str = Form(...), password: str = Form(.
         return RedirectResponse("/login", status_code=303)
     if get_user_by_username(username.strip()):
         return RedirectResponse("/settings?tab=account&error=Username+already+exists", status_code=303)
+    if password_too_long(password):
+        return RedirectResponse(f"/settings?tab=account&error={quote(PASSWORD_TOO_LONG)}", status_code=303)
     create_user(username.strip(), password)
     return RedirectResponse("/settings?tab=account&ok=User+added", status_code=303)
 
